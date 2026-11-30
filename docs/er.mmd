@@ -1,0 +1,74 @@
+erDiagram
+    USERS ||--|| PROFILES : has
+    USERS ||--|| WALLETS : owns
+    WALLETS ||--o{ WALLET_ENTRIES : records
+    WALLETS ||--o{ BETS : places
+    GAMES ||--|{ GAME_RULES : versions
+    GAME_RULES ||--o{ ROUNDS : governs
+    ROUNDS ||--o{ BETS : accepts
+    BETS o|--|{ WALLET_ENTRIES : produces
+    BONUS_CAMPAIGNS ||--o{ BONUS_GRANTS : assigns
+    WALLETS ||--o{ BONUS_GRANTS : receives
+    BONUS_GRANTS o|--o| WALLET_ENTRIES : credits
+
+    USERS {
+        bigint id PK
+        varchar username UK
+        timestamptz created_at
+        timestamptz deleted_at
+    }
+    PROFILES {
+        bigint user_id PK,FK
+        varchar display_name
+        varchar timezone
+        timestamptz updated_at
+    }
+    WALLETS {
+        bigint id PK
+        bigint user_id FK,UK
+        timestamptz created_at
+    }
+    WALLET_ENTRIES {
+        bigint id PK
+        bigint wallet_id FK
+        bigint bet_id FK "nullable"
+        bigint bonus_grant_id FK,UK "nullable"
+        varchar kind "opening, stake, payout, bonus"
+        bigint amount
+        timestamptz created_at
+    }
+    GAMES {
+        bigint id PK
+        varchar code UK
+        varchar name
+        timestamptz deleted_at
+    }
+    GAME_RULES {
+        bigint id PK
+        bigint game_id FK
+        integer version
+        integer outcome_count
+        bigint min_stake
+        bigint max_stake
+        numeric payout_multiplier
+    }
+    ROUNDS {
+        bigint id PK
+        bigint rule_id FK
+        varchar status "open, settled"
+        integer outcome "nullable"
+        timestamptz opened_at
+        timestamptz settled_at "nullable"
+    }
+    BETS {
+        bigint id PK
+        bigint round_id FK
+        bigint wallet_id FK
+        integer chosen_value
+        bigint stake
+        timestamptz created_at
+    }
+    BONUS_CAMPAIGNS {
+        bigint id PK
+        varchar name
+        timestamptz starts_at
