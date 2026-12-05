@@ -34,6 +34,9 @@ services:
       retries: 10
 
   api:
+    volumes:
+      - .alembic:/app/alembic
+      - ./src:/app/src
     build:
       context: .
       dockerfile: Dockerfile
