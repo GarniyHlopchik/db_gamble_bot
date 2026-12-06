@@ -1,6 +1,5 @@
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy.orm.properties import ForeignKey
-from sqlalchemy import BigInteger
+from sqlalchemy import BigInteger, ForeignKey
 
 from src.core.db import Base
 

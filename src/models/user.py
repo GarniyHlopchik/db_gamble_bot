@@ -1,4 +1,4 @@
-from sqlalchemy import String, BigInteger, DateTime, func
+from sqlalchemy import BigInteger, DateTime, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from datetime import datetime
 from src.core.db import Base
@@ -21,3 +21,6 @@ class User(Base):
 
     #ORM stuff
     wallet: Mapped["Wallet"] = relationship(back_populates="user")
+    bonus_claims: Mapped[list["UserBonusClaim"]] = relationship(
+        back_populates="user",
+    )
