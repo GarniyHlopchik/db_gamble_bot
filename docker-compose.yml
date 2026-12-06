@@ -35,7 +35,7 @@ services:
 
   api:
     volumes:
-      - .alembic:/app/alembic
+      - ./alembic:/app/alembic
       - ./src:/app/src
     build:
       context: .
