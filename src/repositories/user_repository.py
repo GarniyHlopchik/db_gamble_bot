@@ -1,7 +1,7 @@
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
-
+from datetime import datetime, timezone
 from src.models.user import User
 from src.models.wallet import Wallet
 
@@ -19,7 +19,56 @@ class UserRepository:
             return user
         except IntegrityError:
             self.db.rollback()
-            # Likely duplicate tg_id or missing required constraint                return None
+            # Likely duplicate tg_id or missing required constraint
+            return None
         except SQLAlchemyError:
             self.db.rollback()
             raise
+    def get_user_by_tg_id(self, tg_id: int) -> User | None:
+        stmt = select(User).where(User.tg_id == tg_id, User.banned_at.is_(None))
+        return self.db.scalar(stmt)
+    def get_user_by_id(self, id: int) -> User | None:
+        stmt = select(User).where(User.id == id, User.banned_at.is_(None))
+        return self.db.scalar(stmt)
+    def get_money_by_tg_id(self, tg_id: int) -> int | None:
+        stmt = (
+            select(Wallet.amount)
+            .select_from(User)
+            .join(Wallet, User.id == Wallet.user_id)
+            .where(User.tg_id == tg_id, User.banned_at.is_(None))
+        )
+        return self.db.scalar(stmt)
+    def get_money_by_id(self, id: int) -> int | None:
+        stmt = (
+            select(Wallet.amount)
+            .select_from(User)
+            .join(Wallet, User.id == Wallet.user_id)
+            .where(User.id == id, User.banned_at.is_(None))
+        )
+        return self.db.scalar(stmt)
+    def ban_user(self, id: int) -> User | None: #soft delete
+        stmt = select(User).where(User.id == id).with_for_update()
+        result = self.db.scalar(stmt)
+        if result == None:
+            return None
+        result.banned_at = datetime.now(timezone.utc)
+        self.db.flush()
+        return result
+    def update_wallet_by_user_id(self, user_id: int, delta: int) -> Wallet:
+        if delta == 0:
+            raise ValueError("Attempting to add/sub 0 from wallet")
+        stmt = (
+            select(Wallet)
+            .join(User, Wallet.user_id == User.id)
+            .where(User.id == user_id, User.banned_at.is_(None))
+            .with_for_update(of=Wallet)
+        )
+        wallet = self.db.execute(stmt).scalar()
+        if wallet == None:
+            raise ValueError("Could not retrieve user with such telegram id")
+
+        if delta < 0 and wallet.amount < abs(delta):
+            raise ValueError("Insufficient funds")
+        wallet.amount += delta
+        self.db.flush()
+        return wallet
