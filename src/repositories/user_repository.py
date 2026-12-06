@@ -19,7 +19,8 @@ class UserRepository:
             return user
         except IntegrityError:
             self.db.rollback()
-            # Likely duplicate tg_id or missing required constraint                return None
+            # Likely duplicate tg_id or missing required constraint.
+            return None
         except SQLAlchemyError:
             self.db.rollback()
             raise

@@ -1,6 +1,5 @@
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy.orm.properties import ForeignKey
-from sqlalchemy import BigInteger
+from sqlalchemy import BigInteger, ForeignKey
 
 from src.core.db import Base
 
@@ -13,4 +12,4 @@ class Wallet(Base):
     amount: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
 
     #ORM
-    user: Mapped["User"] = relationship(back_populates="wallets")
+    user: Mapped["User"] = relationship(back_populates="wallet")
