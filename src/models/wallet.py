@@ -13,4 +13,4 @@ class Wallet(Base):
     amount: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
 
     #ORM
-    user: Mapped["User"] = relationship(back_populates="wallets")
+    user: Mapped["User"] = relationship(back_populates="wallet")

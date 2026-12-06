@@ -20,4 +20,4 @@ class User(Base):
     )
 
     #ORM stuff
-    wallet: Mapped["Wallet"] = relationship(back_populates="users")
+    wallet: Mapped["Wallet"] = relationship(back_populates="user")
