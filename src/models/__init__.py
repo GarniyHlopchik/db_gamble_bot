@@ -3,5 +3,6 @@ from src.models.wallet import Wallet
 from src.models.bonus import Bonus
 from src.models.user_bonus_claim import UserBonusClaim
 from src.models.game_rule import GameRule
+from src.models.game import Game
 
-__all__ = ["User", "Wallet", "Bonus", "UserBonusClaim", "GameRule"]
+__all__ = ["User", "Wallet", "Bonus", "UserBonusClaim", "GameRule", "Game"]
