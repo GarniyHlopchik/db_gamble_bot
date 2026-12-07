@@ -34,7 +34,7 @@ erDiagram
         int id PK "GENERATED ALWAYS AS IDENTITY"
         int game_id FK "NOT NULL -> games.id"
         int user_id FK "NOT NULL -> users.id"
-        bigint amount "NOT NULL (check vs rules)"
+        bigint stake "NOT NULL (check vs rules)"
         int chosen_value "NOT NULL"
         timestamptz created_at "NOT NULL DEFAULT now()"
     }
