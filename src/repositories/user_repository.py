@@ -4,6 +4,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from datetime import datetime, timezone
 from src.models.user import User
 from src.models.wallet import Wallet
+from src.models.user_bonus_claim import UserBonusClaim
 
 
 class UserRepository:
@@ -72,3 +73,23 @@ class UserRepository:
         wallet.amount += delta
         self.db.flush()
         return wallet
+    def get_money_leaderboard_with_bonuses(self):
+        stmt = (
+            select(
+                User.id.label("user_id"),
+                User.tg_id,
+                Wallet.amount.label("wallet_amount"),
+                func.count(UserBonusClaim.bonus_id).label("bonuses_count"),
+                func.rank().over(order_by=Wallet.amount.desc()).label("balance_rank")
+            )
+            .join(Wallet, Wallet.user_id == User.id)
+            .outerjoin(UserBonusClaim, UserBonusClaim.user_id == User.id)
+            .where(User.banned_at.is_(None))
+            .group_by(User.id)
+            .having(Wallet.amount > 0)
+            .order_by(Wallet.amount.desc())
+            .limit(10)
+        )
+
+        result = self.db.execute(stmt)
+        return result.all()
