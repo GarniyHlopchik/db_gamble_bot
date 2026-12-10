@@ -85,7 +85,7 @@ class UserRepository:
             .join(Wallet, Wallet.user_id == User.id)
             .outerjoin(UserBonusClaim, UserBonusClaim.user_id == User.id)
             .where(User.banned_at.is_(None))
-            .group_by(User.id)
+            .group_by(User.id, Wallet.amount)
             .having(Wallet.amount > 0)
             .order_by(Wallet.amount.desc())
             .limit(10)

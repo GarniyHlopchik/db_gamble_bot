@@ -34,8 +34,9 @@ def test_registration_creates_wallet_and_serializable_user(session):
 
 def test_duplicate_registration_does_not_create_extra_wallet(session):
     service = UserService(session)
-    assert service.register_user(tg_id=8298342920) is not None
-    assert service.register_user(tg_id=8298342920) is None
+    with pytest.raises(ValueError, match="existing telegram id"):
+        assert service.register_user(tg_id=8298342920) is not None
+        assert service.register_user(tg_id=8298342920) is None
 
     assert len(session.scalars(select(User)).all()) == 1
     assert len(session.scalars(select(Wallet)).all()) == 1

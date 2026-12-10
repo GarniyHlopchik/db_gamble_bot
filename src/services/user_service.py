@@ -44,3 +44,5 @@ class UserService:
 
         self.db.commit()
         return result
+    def get_money_leaderboard_with_bonuses(self):
+        return self.users.get_money_leaderboard_with_bonuses()

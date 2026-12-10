@@ -1,10 +1,12 @@
 import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-
+from datetime import datetime, timezone, timedelta
 from src.models.user import User
 from src.models.wallet import Wallet
+from src.models.bonus import Bonus
 from src.services.user_service import UserService
+from src.models.user_bonus_claim import UserBonusClaim
 
 
 def test_register_user_creates_user_and_wallet(db_session: Session) -> None:
@@ -123,3 +125,93 @@ def test_ban_user_already_banned_still_updates_timestamp(db_session: Session) ->
 
     assert second_ban.banned_at is not None
     assert second_ban.banned_at >= first_ban.banned_at
+
+def test_get_money_leaderboard_excludes_zero_balance_users(db_session: Session) -> None:
+    service = UserService(db_session)
+    service.register_user(tg_id=1001)  # register_user initializes wallet to 0
+
+    result = service.get_money_leaderboard_with_bonuses()
+
+    assert result == []
+
+
+def test_get_money_leaderboard_orders_by_balance_and_counts_bonuses(db_session: Session) -> None:
+    service = UserService(db_session)
+    u1 = service.register_user(tg_id=2001)
+    u2 = service.register_user(tg_id=2002)
+    u3 = service.register_user(tg_id=2003)
+
+    service.user_payment(u1.id, 100)
+    service.user_payment(u2.id, 500)
+    service.user_payment(u3.id, 300)
+
+    # Pass any non-nullable fields defined on your Bonus model
+    b1, b2, b3 = Bonus(name="b1", starts_at=datetime.utcnow(), ends_at=datetime.utcnow()+timedelta(days=10)), Bonus(name="b2", starts_at=datetime.utcnow(), ends_at=datetime.utcnow()+timedelta(days=10)), Bonus(name="b3", starts_at=datetime.utcnow(), ends_at=datetime.utcnow()+timedelta(days=10))
+    db_session.add_all([b1, b2, b3])
+    db_session.flush()
+
+    # u2 has no claims -> verifies outerjoin preserves user with bonuses_count = 0
+    db_session.add_all([
+        UserBonusClaim(user_id=u1.id, bonus_id=b1.id),
+        UserBonusClaim(user_id=u1.id, bonus_id=b2.id),
+        UserBonusClaim(user_id=u1.id, bonus_id=b3.id),
+        UserBonusClaim(user_id=u3.id, bonus_id=b1.id),
+    ])
+    db_session.commit()
+
+    rows = service.get_money_leaderboard_with_bonuses()
+
+    assert [
+        (r.user_id, r.tg_id, r.wallet_amount, r.bonuses_count, r.balance_rank)
+        for r in rows
+    ] == [
+        (u2.id, 2002, 500, 0, 1),
+        (u3.id, 2003, 300, 1, 2),
+        (u1.id, 2001, 100, 3, 3),
+    ]
+
+
+def test_get_money_leaderboard_excludes_banned_users(db_session: Session) -> None:
+    service = UserService(db_session)
+    active = service.register_user(tg_id=3001)
+    banned = service.register_user(tg_id=3002)
+
+    service.user_payment(active.id, 250)
+    service.user_payment(banned.id, 999)
+    service.ban_user(banned.id)
+
+    rows = service.get_money_leaderboard_with_bonuses()
+
+    assert len(rows) == 1
+    assert rows[0].user_id == active.id
+    assert rows[0].balance_rank == 1
+
+
+def test_get_money_leaderboard_rank_handles_ties_with_gaps(db_session: Session) -> None:
+    service = UserService(db_session)
+    u1 = service.register_user(tg_id=4001)
+    u2 = service.register_user(tg_id=4002)
+    u3 = service.register_user(tg_id=4003)
+
+    service.user_payment(u1.id, 400)
+    service.user_payment(u2.id, 400)
+    service.user_payment(u3.id, 100)
+
+    rows = service.get_money_leaderboard_with_bonuses()
+
+    assert [r.balance_rank for r in rows] == [1, 1, 3]
+    assert {rows[0].user_id, rows[1].user_id} == {u1.id, u2.id}
+    assert rows[2].user_id == u3.id
+
+
+def test_get_money_leaderboard_limits_to_top_10(db_session: Session) -> None:
+    service = UserService(db_session)
+    for i in range(1, 13):
+        user = service.register_user(tg_id=5000 + i)
+        service.user_payment(user.id, i * 10)
+
+    rows = service.get_money_leaderboard_with_bonuses()
+
+    assert len(rows) == 10
+    assert [r.wallet_amount for r in rows] == [120, 110, 100, 90, 80, 70, 60, 50, 40, 30]
+    assert [r.balance_rank for r in rows] == list(range(1, 11))
