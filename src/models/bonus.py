@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, Identity, String
+from sqlalchemy import CheckConstraint, DateTime, Identity, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.core.db import Base
@@ -8,6 +8,10 @@ from src.core.db import Base
 
 class Bonus(Base):
     __tablename__ = "bonuses"
+    __table_args__ = (
+        CheckConstraint("length(trim(name)) > 0", name="ck_bonuses_name_not_blank"),
+        CheckConstraint("starts_at < ends_at", name="ck_bonuses_valid_period"),
+    )
 
     id: Mapped[int] = mapped_column(
         Identity(always=True),
