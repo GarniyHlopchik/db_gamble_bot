@@ -3,6 +3,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    tg_token: str
     database_url: str = Field(
         default="postgresql+psycopg://app_user:app_password@localhost:5432/coursework_db"
     )
