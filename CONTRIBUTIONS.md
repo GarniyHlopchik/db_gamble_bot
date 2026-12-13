@@ -5,4 +5,7 @@
 
 -сетап докеру, pyproject
 -DDL для User, Wallet
+-UserRepository та UserService
 -Сетап тестів
+-інтеграційні тести UserService
+-сетап

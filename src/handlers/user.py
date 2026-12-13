@@ -3,6 +3,59 @@ from src.instance import bot
 from sqlalchemy.orm import Session
 from src.services.user_service import UserService
 from src.core.db import SessionLocal
+from telebot import util
+from src.core.config import settings
+
+@bot.message_handler(commands=["sudo"])
+def handle_sudo(message: types.Message):
+    user_id = message.from_user.id
+    with SessionLocal() as db:
+        svc = UserService(db)
+        is_sudo = svc.check_admin_rights(user_id)
+        if is_sudo is None:
+            bot.reply_to(
+                message,
+                "<b>Спроба отримання прав SUDO: невдача</b>\n"
+                "Імовірно, ви не є зареєстровані. Спробуйте спочатку /start"
+            )
+        else:
+            if is_sudo:
+                bot.reply_to(
+                    message,
+                    "<b>Спроба отримання прав SUDO: невдача</b>\n"
+                    "Ви вже маєте права SUDO"
+                )
+            else:
+                arg = util.extract_arguments(message.text)
+                if arg == settings.tg_admin_pwd:
+                    svc.set_admin_rights(user_id,True)
+                    bot.reply_to(
+                        message,
+                        "<b>Спроба отримання прав SUDO: успіх!</b>\n"
+                        "Ви тепер маєте доступ до адмін команд"
+                    )
+                else:
+                    bot.reply_to(
+                        message,
+                        "<b>Спроба отримання прав SUDO: невдача</b>\n"
+                        "Неправильний пароль"
+                    )
+@bot.message_handler(commands=["exit"])
+def handle_exit(message: types.Message):
+    user_id = message.from_user.id
+    with SessionLocal() as db:
+        svc = UserService(db)
+        result = svc.set_admin_rights(user_id, False)
+        if result:
+            bot.reply_to(
+                message,
+                "<b>скидання прав SUDO: успіх</b>\n"
+            )
+        else:
+            bot.reply_to(
+                message,
+                "<b>скидання прав SUDO: невдача</b>\n"
+            )
 
 @bot.message_handler(commands=["start"])
 def handle_start(message: types.Message):
