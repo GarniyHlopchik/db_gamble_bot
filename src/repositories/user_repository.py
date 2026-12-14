@@ -10,6 +10,16 @@ from src.models.user_bonus_claim import UserBonusClaim
 class UserRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
+    def get_admin_rights_by_tg_id(self,tg_id: int) -> bool | None:
+        stmt = select(User.sudo).where(User.tg_id == tg_id)
+        return self.db.scalar(stmt)
+    def set_admin_rights_by_tg_id(self, tg_id: int, value: bool) -> bool:
+        user = self.get_user_by_tg_id_for_update(tg_id)
+        if user is None:
+            return False
+        user.sudo = value
+        self.db.flush()
+        return True
     def create_user(self, tg_id: int) -> User | None:
         user = User(tg_id=tg_id)
         wallet = Wallet(user=user)
@@ -27,6 +37,9 @@ class UserRepository:
             raise
     def get_user_by_tg_id(self, tg_id: int) -> User | None:
         stmt = select(User).where(User.tg_id == tg_id, User.banned_at.is_(None))
+        return self.db.scalar(stmt)
+    def get_user_by_tg_id_for_update(self, tg_id: int) -> User | None:
+        stmt = select(User).where(User.tg_id == tg_id, User.banned_at.is_(None)).with_for_update()
         return self.db.scalar(stmt)
     def get_user_by_id(self, id: int) -> User | None:
         stmt = select(User).where(User.id == id, User.banned_at.is_(None))

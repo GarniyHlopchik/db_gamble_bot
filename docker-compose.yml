@@ -45,6 +45,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-app_user}:${POSTGRES_PASSWORD:-app_password}@db:5432/${POSTGRES_DB:-app_db}
       TEST_DATABASE_URL: postgresql+psycopg://${TEST_POSTGRES_USER:-test_user}:${TEST_POSTGRES_PASSWORD:-test_password}@db_test:5432/${TEST_POSTGRES_DB:-app_test_db}
+      TG_TOKEN: ${TG_TOKEN}
     ports:
       - "${API_PORT:-8000}:8000"
     depends_on:
@@ -56,6 +57,25 @@ services:
     # volumes:
     #   - .:/app
     # command: ["uv", "run", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
-
+  bot:
+    volumes:
+      - ./alembic:/app/alembic
+      - ./src:/app/src
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: app_bot
+    restart: unless-stopped
+    command: ["uv", "run", "python", "-m", "src.bot"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-app_user}:${POSTGRES_PASSWORD:-app_password}@db:5432/${POSTGRES_DB:-app_db}
+      TEST_DATABASE_URL: postgresql+psycopg://${TEST_POSTGRES_USER:-test_user}:${TEST_POSTGRES_PASSWORD:-test_password}@db_test:5432/${TEST_POSTGRES_DB:-app_test_db}
+      TG_TOKEN: ${TG_TOKEN}
+      TG_ADMIN_PWD: ${TG_ADMIN_PWD}
+    depends_on:
+      db:
+        condition: service_healthy
+      db_test:
+        condition: service_healthy
 volumes:
   pgdata:

@@ -46,3 +46,12 @@ class UserService:
         return result
     def get_money_leaderboard_with_bonuses(self):
         return self.users.get_money_leaderboard_with_bonuses()
+    def check_admin_rights(self, tg_id: int) -> bool | None:
+        return self.users.get_admin_rights_by_tg_id(tg_id)
+    def set_admin_rights(self, tg_id: int, value: bool) -> bool:
+        if self.users.set_admin_rights_by_tg_id(tg_id, value):
+            self.db.commit()
+            return True
+        else:
+            self.db.rollback()
+            return False
