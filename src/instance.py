@@ -1,4 +1,7 @@
-import telebot
 from src.core.config import settings
+from src.topic_bot import TopicBot
 
-bot = telebot.TeleBot(settings.tg_token, parse_mode="HTML")
+bot = TopicBot(
+    settings.tg_token,
+    parse_mode="HTML",
+)

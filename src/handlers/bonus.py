@@ -52,9 +52,12 @@ def _parse_field(step, text, data):
     return value
 
 
-def _ask(chat_id, owner_id, step, data):
-    bot.send_message(chat_id, PROMPTS[step])
-    bot.register_next_step_handler_by_chat_id(chat_id, _creation_step, owner_id, step, data)
+def _ask(chat_id, owner_id, step, data, thread_id=None):
+    bot.send_message(chat_id, PROMPTS[step], message_thread_id=thread_id)
+    bot.register_next_step_handler_by_chat_id(
+        chat_id, _creation_step, owner_id, step, data,
+        message_thread_id=thread_id, owner_id=owner_id,
+    )
 
 
 @bot.message_handler(commands=["newbonus"])
@@ -64,12 +67,15 @@ def handle_new_bonus(message: types.Message):
         if user is None or not user.sudo:
             bot.reply_to(message, "Для створення бонусів потрібні права **SUDO**.")
             return
-    _ask(message.chat.id, message.from_user.id, 0, {})
+    _ask(message.chat.id, message.from_user.id, 0, {}, message.message_thread_id)
 
 
 def _creation_step(message, owner_id, step, data):
     if message.from_user is None or message.from_user.id != owner_id:
-        _ask(message.chat.id, owner_id, step, data)
+        bot.register_next_step_handler_by_chat_id(
+            message.chat.id, _creation_step, owner_id, step, data,
+            message_thread_id=message.message_thread_id, owner_id=owner_id,
+        )
         return
     text = (message.text or "").strip()
     if text.split("@", 1)[0].lower() == "/cancel":
@@ -86,10 +92,10 @@ def _creation_step(message, owner_id, step, data):
             data = {**data, FIELDS[step]: _parse_field(step, text, data)}
         except ValueError as exc:
             bot.reply_to(message, escape(str(exc)))
-            _ask(message.chat.id, owner_id, step, data)
+            _ask(message.chat.id, owner_id, step, data, message.message_thread_id)
             return
         if step < len(FIELDS) - 1:
-            _ask(message.chat.id, owner_id, step + 1, data)
+            _ask(message.chat.id, owner_id, step + 1, data, message.message_thread_id)
             return
         try:
             bonus = BonusService(db).create_bonus(**data)
@@ -100,16 +106,16 @@ def _creation_step(message, owner_id, step, data):
         bot.reply_to(message, response)
 
 
-def _send_bonuses(chat_id, tg_id, page=0):
+def _send_bonuses(chat_id, tg_id, page=0, thread_id=None):
     with SessionLocal() as db:
         user = UserService(db).users.get_user_by_tg_id(tg_id)
         if user is None:
-            bot.send_message(chat_id, "Користувач має бути зареєстрований та не в бані.")
+            bot.send_message(chat_id, "Користувач має бути зареєстрований та не в бані.", message_thread_id=thread_id)
             return
         service = BonusService(db)
         bonuses = service.get_active_bonuses()
         if not bonuses:
-            bot.send_message(chat_id, "Зараз немає активних бонусів.")
+            bot.send_message(chat_id, "Зараз немає активних бонусів.", message_thread_id=thread_id)
             return
         claimed = {bonus.id for bonus in service.get_user_bonuses(user.id)}
         page = min(max(page, 0), (len(bonuses) - 1) // PAGE_SIZE)
@@ -123,12 +129,12 @@ def _send_bonuses(chat_id, tg_id, page=0):
         for target, label in ((page - 1, "⬅️"), (page + 1, "➡️")):
             if 0 <= target <= (len(bonuses) - 1) // PAGE_SIZE:
                 markup.add(types.InlineKeyboardButton(label, callback_data=f"bonus_page:{target}"))
-        bot.send_message(chat_id, "Оберіть бонус. ✅ — уже отримано.", reply_markup=markup)
+        bot.send_message(chat_id, "Оберіть бонус. ✅ — уже отримано.", reply_markup=markup, message_thread_id=thread_id)
 
 
 @bot.message_handler(commands=["bonuses"])
 def handle_bonuses(message: types.Message):
-    _send_bonuses(message.chat.id, message.from_user.id)
+    _send_bonuses(message.chat.id, message.from_user.id, thread_id=message.message_thread_id)
 
 
 @bot.callback_query_handler(func=lambda call: (call.data or "").startswith(
@@ -148,22 +154,23 @@ def handle_bonus_callback(call: types.CallbackQuery):
         return
     bot.answer_callback_query(call.id)
     chat_id = call.message.chat.id
+    thread_id = call.message.message_thread_id
     if action == "bonus_page":
-        _send_bonuses(chat_id, call.from_user.id, bonus_id)
+        _send_bonuses(chat_id, call.from_user.id, bonus_id, thread_id)
         return
     with SessionLocal() as db:
         users = UserService(db)
         user = users.users.get_user_by_tg_id(call.from_user.id)
         if user is None:
-            bot.send_message(chat_id, "Користувач має бути зареєстрований та не в бані.")
+            bot.send_message(chat_id, "Користувач має бути зареєстрований та не в бані.", message_thread_id=thread_id)
             return
         service = BonusService(db)
         bonus = next((b for b in service.get_active_bonuses() if b.id == bonus_id), None)
         if bonus is None:
-            bot.send_message(chat_id, "Бонус недоступний.")
+            bot.send_message(chat_id, "Бонус недоступний.", message_thread_id=thread_id)
             return
         if service.bonuses.get_claim(user.id, bonus_id) is not None:
-            bot.send_message(chat_id, "Знову отримати не можна.")
+            bot.send_message(chat_id, "Знову отримати не можна.", message_thread_id=thread_id)
             return
         if action == "bonus_view":
             markup = types.InlineKeyboardMarkup()
@@ -176,17 +183,18 @@ def handle_bonus_callback(call: types.CallbackQuery):
                 f"Винагорода: {bonus.amount} монет\n"
                 f"Діє до: {bonus.ends_at.astimezone(timezone.utc):%d.%m.%Y %H:%M} UTC",
                 reply_markup=markup,
+                message_thread_id=thread_id,
             )
             return
         reward = bonus.amount
         try:
             service.claim_bonus(user.id, bonus_id)
         except ValueError:
-            bot.send_message(chat_id, "Не вдалося отримати бонус.")
+            bot.send_message(chat_id, "Не вдалося отримати бонус.", message_thread_id=thread_id)
             return
         except SQLAlchemyError:
             logger.exception("Could not claim bonus")
-            bot.send_message(chat_id, "Не вдалося отримати бонус. Спробуйте ще раз.")
+            bot.send_message(chat_id, "Не вдалося отримати бонус. Спробуйте ще раз.", message_thread_id=thread_id)
             return
         balance = users.users.get_money_by_tg_id(call.from_user.id)
-        bot.send_message(chat_id, f"✅ Отримано {reward} монет! Баланс: {balance} монет.")
+        bot.send_message(chat_id, f"✅ Отримано {reward} монет! Баланс: {balance} монет.", message_thread_id=thread_id)
