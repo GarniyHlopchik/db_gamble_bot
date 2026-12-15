@@ -173,11 +173,16 @@ def handle_stake_selection(call: types.CallbackQuery):
                 "Незареєстрований користувач не може робити ставки. /start"
             )
             return
+        if user.wallet.amount < amount:
+            bot.reply_to(
+                call.message,
+                "Ви надто бідний щоб зробити ставку :("
+            )
+            return
+        user_svc.user_payment(user.id, -amount)
         svc.create_bet(game_id, user.id, amount, chosen_value=1)
         bot.reply_to(
             call.message,
             "Ставку прийнято"
         )
     bot.answer_callback_query(call.id)
-
-    # TODO: обробити ставку (game_id, amount, user_id)
