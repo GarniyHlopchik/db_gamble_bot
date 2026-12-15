@@ -28,6 +28,10 @@ class Bet(Base):
         nullable=False
     )
 
+    chosen_value: Mapped[int] = mapped_column(
+        nullable=False
+    )
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

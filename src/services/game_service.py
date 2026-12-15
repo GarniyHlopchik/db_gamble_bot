@@ -69,7 +69,7 @@ class GameService:
     def get_game_by_id(self, game_id: int) -> Game | None:
         return self.games.get_game_by_id(game_id)
 
-    def create_bet(self, game_id: int, user_id: int, stake: int) -> Bet:
+    def create_bet(self, game_id: int, user_id: int, stake: int, chosen_value: int) -> Bet:
         try:
             game = self.games.get_game_by_id_for_update(game_id)
             if game is None:
@@ -81,7 +81,7 @@ class GameService:
             if not game_rule.min_stake <= stake <= game_rule.max_stake:
                 raise ValueError("Bet stake is outside the allowed range")
 
-            bet = self.games.create_bet(game_id=game_id, user_id=user_id, stake=stake)
+            bet = self.games.create_bet(game_id=game_id, user_id=user_id, stake=stake, chosen_value=chosen_value)
             self.db.commit()
             self.db.refresh(bet)
             return bet

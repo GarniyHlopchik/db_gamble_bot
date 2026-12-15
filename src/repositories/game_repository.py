@@ -79,8 +79,8 @@ class GameRepository:
 
     ### BETS
 
-    def create_bet(self, game_id: int, user_id: int, stake: int) -> Bet:
-        bet = Bet(game_id=game_id, user_id=user_id, stake=stake)
+    def create_bet(self, game_id: int, user_id: int, stake: int, chosen_value: int) -> Bet:
+        bet = Bet(game_id=game_id, user_id=user_id, stake=stake, chosen_value=chosen_value)
         self.db.add(bet)
         self.db.flush()
         return bet
@@ -96,3 +96,4 @@ class GameRepository:
     def get_bets_by_user_id(self, user_id: int) -> list[Bet]:
         stmt = select(Bet).where(Bet.user_id == user_id).order_by(Bet.id)
         return list(self.db.scalars(stmt))
+
