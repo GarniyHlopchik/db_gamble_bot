@@ -14,9 +14,13 @@ class BonusRepository:
         self.db = db
 
     def create_bonus(
-        self, name: str, description: str | None, starts_at: datetime, ends_at: datetime
+        self, name: str, description: str | None, starts_at: datetime, ends_at: datetime,
+        amount: int,
     ) -> Bonus:
-        bonus = Bonus(name=name, description=description, starts_at=starts_at, ends_at=ends_at)
+        bonus = Bonus(
+            name=name, description=description, starts_at=starts_at, ends_at=ends_at,
+            amount=amount,
+        )
         self.db.add(bonus)
         self.db.flush()
         return bonus

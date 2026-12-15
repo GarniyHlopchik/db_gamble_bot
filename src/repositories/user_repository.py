@@ -76,6 +76,7 @@ class UserRepository:
             .join(User, Wallet.user_id == User.id)
             .where(User.id == user_id, User.banned_at.is_(None))
             .with_for_update(of=Wallet)
+            .execution_options(populate_existing=True)
         )
         wallet = self.db.execute(stmt).scalar()
         if wallet == None:

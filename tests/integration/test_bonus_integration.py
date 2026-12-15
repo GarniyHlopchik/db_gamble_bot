@@ -7,7 +7,7 @@ from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session
 
 from src.core.db import Base
-from src.models import Bonus, User, UserBonusClaim
+from src.models import Bonus, User, UserBonusClaim, Wallet
 from src.services.bonus_service import BonusService
 
 
@@ -49,11 +49,13 @@ def make_users(session, count=1, banned=False):
         for index in range(count)
     ]
     session.add_all(users)
+    session.add_all([Wallet(user=user, amount=0) for user in users])
     session.commit()
     return users
 
 
 def make_bonus(service, now, name="Welcome", **kwargs):
+    kwargs.setdefault("amount", 100)
     return service.create_bonus(
         name, now - timedelta(days=1), now + timedelta(days=1), **kwargs
     )
@@ -61,7 +63,7 @@ def make_bonus(service, now, name="Welcome", **kwargs):
 
 def test_create_future_bonus_without_recipients(service, bonus_session, now):
     bonus = service.create_bonus(
-        "  Future  ", now + timedelta(days=1), now + timedelta(days=2)
+        "  Future  ", now + timedelta(days=1), now + timedelta(days=2), amount=100,
     )
     bonus_session.expire_all()
     stored = bonus_session.get(Bonus, bonus.id)
@@ -103,7 +105,7 @@ def test_database_rejects_long_description(service, bonus_session, now):
 @pytest.mark.parametrize("end_delta", [0, -1])
 def test_database_rejects_invalid_period(service, bonus_session, now, end_delta):
     with pytest.raises(IntegrityError) as caught:
-        service.create_bonus("Invalid", now, now + timedelta(days=end_delta))
+        service.create_bonus("Invalid", now, now + timedelta(days=end_delta), amount=100)
     assert caught.value.orig.diag.constraint_name == "ck_bonuses_valid_period"
     assert bonus_session.scalar(select(func.count()).select_from(Bonus)) == 0
 
@@ -116,6 +118,7 @@ def test_inactive_initial_claim_rolls_back_bonus(service, bonus_session, now, pe
         service.create_bonus(
             "Inactive", now + timedelta(days=start), now + timedelta(days=end),
             initial_user_ids=[user.id],
+            amount=100,
         )
     assert bonus_session.scalar(select(func.count()).select_from(Bonus)) == 0
     assert bonus_session.scalar(select(func.count()).select_from(UserBonusClaim)) == 0
@@ -184,10 +187,10 @@ def test_soft_delete_preserves_claims_and_hides_bonus(service, bonus_session, no
 
 def test_active_bonuses_filter_and_order(service, now):
     later = make_bonus(service, now, name="Later")
-    earlier = service.create_bonus("Earlier", now - timedelta(days=1), now + timedelta(hours=1))
-    tied = service.create_bonus("Tied", earlier.starts_at, earlier.ends_at)
-    service.create_bonus("Future", now + timedelta(days=1), now + timedelta(days=2))
-    service.create_bonus("Expired", now - timedelta(days=2), now - timedelta(days=1))
+    earlier = service.create_bonus("Earlier", now - timedelta(days=1), now + timedelta(hours=1), amount=100)
+    tied = service.create_bonus("Tied", earlier.starts_at, earlier.ends_at, amount=100)
+    service.create_bonus("Future", now + timedelta(days=1), now + timedelta(days=2), amount=100)
+    service.create_bonus("Expired", now - timedelta(days=2), now - timedelta(days=1), amount=100)
     deleted = make_bonus(service, now, name="Deleted")
     service.delete_bonus(deleted.id)
 
@@ -196,7 +199,7 @@ def test_active_bonuses_filter_and_order(service, now):
 
 def test_user_bonuses_include_expired_claims_and_order_by_start(service, bonus_session, now):
     first, second = make_users(bonus_session, count=2)
-    older = service.create_bonus("Older", now - timedelta(days=2), now + timedelta(days=1))
+    older = service.create_bonus("Older", now - timedelta(days=2), now + timedelta(days=1), amount=100)
     newer = make_bonus(service, now, name="Newer")
     tied = make_bonus(service, now, name="Tied")
     for bonus in (older, newer, tied):

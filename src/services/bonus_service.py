@@ -9,12 +9,14 @@ from sqlalchemy.orm import Session
 from src.models.bonus import Bonus
 from src.models.user_bonus_claim import UserBonusClaim
 from src.repositories.bonus_repository import BonusRepository
+from src.repositories.user_repository import UserRepository
 
 
 class BonusService:
     def __init__(self, db: Session) -> None:
         self.db = db
         self.bonuses = BonusRepository(db)
+        self.users = UserRepository(db)
 
     # combines operations into a single transaction; if an error occurs, all operations are rolled back
     @contextmanager
@@ -50,18 +52,23 @@ class BonusService:
         ends_at: datetime,
         description: str | None = None,
         initial_user_ids: Sequence[int] = (), # can be empty, claim_bonus() makes it possible to attach a bonus
+        *,
+        amount: int,
     ) -> Bonus:
         with self._transaction():
+            if type(amount) is not int or not 0 < amount <= 2**63 - 1:
+                raise ValueError("Amount must be a positive BIGINT integer")
             name = name.strip()
             user_ids = list(initial_user_ids)
             if len(set(user_ids)) != len(user_ids):
                 raise ValueError("Initial recipients must be unique")
             self._require_users(user_ids)
-            bonus = self.bonuses.create_bonus(name, description, starts_at, ends_at)
+            bonus = self.bonuses.create_bonus(name, description, starts_at, ends_at, amount)
             if user_ids:
                 self._require_active(bonus)
             for user_id in user_ids:
                 self.bonuses.create_claim(user_id, bonus.id)
+                self.users.update_wallet_by_user_id(user_id, bonus.amount)
             result = self.bonuses.get_bonus_with_claims(bonus.id)
         return result
 
@@ -74,6 +81,8 @@ class BonusService:
                 if self.bonuses.get_claim(user_id, bonus_id) is not None:
                     raise ValueError("User has already claimed this bonus")
                 claim = self.bonuses.create_claim(user_id, bonus_id)
+                # Repository flushes only: claim and wallet are committed together here.
+                self.users.update_wallet_by_user_id(user_id, bonus.amount)
         except IntegrityError as exc:
             if getattr(exc.orig, "sqlstate", None) == "23505":
                 raise ValueError("User has already claimed this bonus") from exc

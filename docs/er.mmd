@@ -42,6 +42,7 @@ erDiagram
     bonuses {
         int id PK "GENERATED ALWAYS AS IDENTITY"
         varchar(100) name "NOT NULL"
+        bigint amount "NOT NULL CHECK (amount > 0)"
         varchar(300) description "NULL"
         timestamptz starts_at "NOT NULL"
         timestamptz ends_at "NOT NULL"

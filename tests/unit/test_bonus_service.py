@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
-from unittest.mock import Mock, create_autospec
+from unittest.mock import Mock, call, create_autospec
 
 import pytest
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from src.models import Bonus, User, UserBonusClaim
 from src.repositories.bonus_repository import BonusRepository
+from src.repositories.user_repository import UserRepository
 from src.services.bonus_service import BonusService
 
 
@@ -24,25 +25,27 @@ def service(monkeypatch):
     monkeypatch.setattr("src.services.bonus_service.datetime", FrozenDatetime)
     service = BonusService(Mock(spec=Session))
     service.bonuses = create_autospec(BonusRepository, instance=True)
+    service.users = create_autospec(UserRepository, instance=True)
     service.bonuses.get_users_for_update.return_value = []
     service.bonuses.get_claim.return_value = None
     service.bonuses.get_bonus_for_update.return_value = Bonus(
         id=1, name="Welcome", starts_at=NOW - timedelta(days=1),
         ends_at=NOW + timedelta(days=1),
+        amount=100,
     )
     return service
 
 
 def test_create_future_bonus_without_recipients(service):
     start, end = NOW + timedelta(days=1), NOW + timedelta(days=2)
-    bonus = Bonus(id=1, name="Future", starts_at=start, ends_at=end)
+    bonus = Bonus(id=1, name="Future", starts_at=start, ends_at=end, amount=100)
     service.bonuses.create_bonus.return_value = bonus
     service.bonuses.get_bonus_with_claims.return_value = bonus
 
-    result = service.create_bonus("  Future  ", start, end)
+    result = service.create_bonus("  Future  ", start, end, amount=100)
 
     assert result is bonus
-    service.bonuses.create_bonus.assert_called_once_with("Future", None, start, end)
+    service.bonuses.create_bonus.assert_called_once_with("Future", None, start, end, 100)
     service.bonuses.create_claim.assert_not_called()
     service.db.commit.assert_called_once()
     service.db.rollback.assert_not_called()
@@ -50,7 +53,7 @@ def test_create_future_bonus_without_recipients(service):
 
 def test_duplicate_initial_recipients_are_rejected_before_writes(service):
     with pytest.raises(ValueError, match="must be unique"):
-        service.create_bonus("Welcome", NOW, NOW + timedelta(days=1), initial_user_ids=[7, 7])
+        service.create_bonus("Welcome", NOW, NOW + timedelta(days=1), initial_user_ids=[7, 7], amount=100)
 
     service.bonuses.create_bonus.assert_not_called()
     service.db.commit.assert_not_called()
@@ -63,7 +66,7 @@ def test_banned_recipient_is_rejected(service, operation):
 
     with pytest.raises(ValueError, match="Banned users"):
         if operation == "create":
-            service.create_bonus("Welcome", NOW, NOW + timedelta(days=1), initial_user_ids=[7])
+            service.create_bonus("Welcome", NOW, NOW + timedelta(days=1), initial_user_ids=[7], amount=100)
         else:
             service.claim_bonus(7, 1)
 
@@ -146,3 +149,28 @@ def test_commit_failure_rolls_back(service):
 
     assert caught.value is error
     service.db.rollback.assert_called_once()
+
+
+@pytest.mark.parametrize("amount", [0, -1, True, 1.5, "100", 2**63])
+def test_invalid_reward_is_rejected(service, amount):
+    with pytest.raises(ValueError, match="positive BIGINT"):
+        service.create_bonus("Gift", NOW, NOW + timedelta(days=1), amount=amount)
+    service.bonuses.create_bonus.assert_not_called()
+    service.db.commit.assert_not_called()
+
+
+def test_wallet_failure_rolls_back_claim(service):
+    service.users.update_wallet_by_user_id.side_effect = ValueError("Missing wallet")
+    with pytest.raises(ValueError, match="Missing wallet"):
+        service.claim_bonus(7, 1)
+    service.bonuses.create_claim.assert_called_once_with(7, 1)
+    service.db.commit.assert_not_called()
+    service.db.rollback.assert_called_once()
+
+
+def test_claim_pays_reward_before_commit(service):
+    operations = Mock()
+    operations.attach_mock(service.users.update_wallet_by_user_id, "payment")
+    operations.attach_mock(service.db.commit, "commit")
+    service.claim_bonus(7, 1)
+    assert operations.mock_calls == [call.payment(7, 100), call.commit()]

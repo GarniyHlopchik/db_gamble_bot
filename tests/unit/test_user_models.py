@@ -48,6 +48,7 @@ def test_bonus_claim_relationships_round_trip(session):
         name="Welcome",
         starts_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
         ends_at=datetime(2027, 1, 1, tzinfo=timezone.utc),
+        amount=100,
     )
     claim = UserBonusClaim(user=user, bonus=bonus)
     session.add(claim)
