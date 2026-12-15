@@ -16,3 +16,10 @@
 - тести
 - додавання до бота
 - налаштування коректних відповідей бота
+
+### Учасник 3 - Онищенко Архип ІМ-53, робота над системою ігор
+
+- DDL for Game, Game Rules and Bets
+- GameRepository and GameService
+- tests
+- Game integration into Bot 
