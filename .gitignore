@@ -2,5 +2,7 @@
 .vscode
 trash.txt
 
+.env
+
 __pycache__/
 exercises/
