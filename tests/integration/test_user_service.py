@@ -146,7 +146,11 @@ def test_get_money_leaderboard_orders_by_balance_and_counts_bonuses(db_session: 
     service.user_payment(u3.id, 300)
 
     # Pass any non-nullable fields defined on your Bonus model
-    b1, b2, b3 = Bonus(name="b1", starts_at=datetime.utcnow(), ends_at=datetime.utcnow()+timedelta(days=10)), Bonus(name="b2", starts_at=datetime.utcnow(), ends_at=datetime.utcnow()+timedelta(days=10)), Bonus(name="b3", starts_at=datetime.utcnow(), ends_at=datetime.utcnow()+timedelta(days=10))
+    now = datetime.now(timezone.utc)
+    b1, b2, b3 = (
+        Bonus(name=name, starts_at=now, ends_at=now + timedelta(days=10))
+        for name in ("b1", "b2", "b3")
+    )
     db_session.add_all([b1, b2, b3])
     db_session.flush()
 
