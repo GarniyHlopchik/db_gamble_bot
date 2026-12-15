@@ -1,4 +1,6 @@
-from sqlalchemy import select, func
+from collections.abc import Sequence
+
+from sqlalchemy import select, func, update
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from datetime import datetime, timezone
@@ -87,6 +89,24 @@ class UserRepository:
         wallet.amount += delta
         self.db.flush()
         return wallet
+    def update_wallets_by_user_ids(self, user_ids: Sequence[int], delta: int) -> None:
+        if not user_ids:
+            return
+        if delta == 0:
+            raise ValueError("Attempting to add/sub 0 from wallet")
+        stmt = (
+            update(Wallet)
+            .where(
+                Wallet.user_id.in_(user_ids),
+                Wallet.user_id.in_(select(User.id).where(User.banned_at.is_(None))),
+            )
+            .values(amount=Wallet.amount + delta)
+            .returning(Wallet.user_id)
+        )
+        if delta < 0:
+            stmt = stmt.where(Wallet.amount >= -delta)
+        updated_ids = list(self.db.scalars(stmt))
+
     def get_money_leaderboard_with_bonuses(self):
         stmt = (
             select(

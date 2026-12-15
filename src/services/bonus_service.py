@@ -66,9 +66,8 @@ class BonusService:
             bonus = self.bonuses.create_bonus(name, description, starts_at, ends_at, amount)
             if user_ids:
                 self._require_active(bonus)
-            for user_id in user_ids:
-                self.bonuses.create_claim(user_id, bonus.id)
-                self.users.update_wallet_by_user_id(user_id, bonus.amount)
+                self.bonuses.create_claims(user_ids, bonus.id)
+                self.users.update_wallets_by_user_ids(user_ids, bonus.amount)
             result = self.bonuses.get_bonus_with_claims(bonus.id)
         return result
 
