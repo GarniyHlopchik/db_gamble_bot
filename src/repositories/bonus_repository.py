@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import RowMapping, func, select
+from sqlalchemy import RowMapping, func, insert, select
 from sqlalchemy.orm import Session, selectinload
 
 from src.models.bonus import Bonus
@@ -52,6 +52,14 @@ class BonusRepository:
         self.db.add(claim)
         self.db.flush()
         return claim
+
+    def create_claims(self, user_ids: Sequence[int], bonus_id: int) -> None:
+        if not user_ids:
+            return
+        stmt = insert(UserBonusClaim).values(
+            [{"user_id": user_id, "bonus_id": bonus_id} for user_id in user_ids]
+        )
+        self.db.execute(stmt)
 
     def get_bonus_with_claims(self, bonus_id: int) -> Bonus:
         stmt = (
