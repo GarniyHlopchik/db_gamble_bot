@@ -163,26 +163,89 @@ def handle_stake_selection(call: types.CallbackQuery):
     game_id = int(game_id_str)
     amount = int(amount_str)
     user_id = call.from_user.id
+
     with SessionLocal() as db:
         user_svc = UserService(db)
         svc = GameService(db)
+
         user = user_svc.users.get_user_by_tg_id(user_id)
         if user is None:
+            bot.answer_callback_query(call.id)
             bot.reply_to(
                 call.message,
                 "Незареєстрований користувач не може робити ставки. /start"
             )
             return
+
         if user.wallet.amount < amount:
-            bot.reply_to(
-                call.message,
-                "Ви надто бідний щоб зробити ставку :("
-            )
+            bot.answer_callback_query(call.id, "Недостатньо коштів!", show_alert=True)
             return
-        user_svc.user_payment(user.id, -amount)
-        svc.create_bet(game_id, user.id, amount, chosen_value=1)
+
+        game = svc.get_game_by_id(game_id)
+        if game is None:
+            bot.answer_callback_query(call.id)
+            return
+
+        rules = svc.get_game_rule_by_id(game.rules_id)
+        if rules is None:
+            bot.answer_callback_query(call.id)
+            return
+
+        # Формуємо кнопки з числами від 1 до gen_number (по 5 кнопок у рядку)
+        markup = types.InlineKeyboardMarkup(row_width=5)
+        num_buttons = [
+            types.InlineKeyboardButton(
+                text=str(num),
+                callback_data=f"ch_{game_id}_{amount}_{num}"
+            )
+            for num in range(1, rules.gen_number + 1)
+        ]
+        markup.add(*num_buttons)
+
+        username = f"@{call.from_user.username}" if call.from_user.username else call.from_user.first_name
         bot.reply_to(
             call.message,
-            "Ставку прийнято"
+            f"{username}, ставка <b>{amount}</b>. Оберіть число (1 - {rules.gen_number}):",
+            parse_mode="HTML",
+            reply_markup=markup,
         )
+
+    bot.answer_callback_query(call.id)
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith("ch_"))
+def handle_number_selection(call: types.CallbackQuery):
+    # Розбираємо рядок формату "ch_{game_id}_{amount}_{chosen_number}"
+    _, game_id_str, amount_str, number_str = call.data.split("_", 3)
+    game_id = int(game_id_str)
+    amount = int(amount_str)
+    chosen_number = int(number_str)
+    user_id = call.from_user.id
+
+    with SessionLocal() as db:
+        user_svc = UserService(db)
+        svc = GameService(db)
+
+        user = user_svc.users.get_user_by_tg_id(user_id)
+        if user is None:
+            bot.answer_callback_query(call.id)
+            return
+
+        # Повторна перевірка балансу перед списанням (захист від подвійних кліків)
+        if user.wallet.amount < amount:
+            bot.answer_callback_query(call.id, "Ви надто бідний щоб зробити ставку :(", show_alert=True)
+            return
+
+        user_svc.user_payment(user.id, -amount)
+        svc.create_bet(game_id, user.id, amount, chosen_value=chosen_number)
+
+        username = f"@{user.username}" if user.username else call.from_user.first_name
+        # Редагуємо повідомлення з вибором числа, щоб прибрати кнопки і зафіксувати ставку
+        bot.edit_message_text(
+            chat_id=call.message.chat.id,
+            message_id=call.message.message_id,
+            text=f"✅ Ставку прийнято!\nГравець: <b>{username}</b>\nСума: <b>{amount}</b> | Число: <b>{chosen_number}</b>",
+            parse_mode="HTML"
+        )
+
     bot.answer_callback_query(call.id)
