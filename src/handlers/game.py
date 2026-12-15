@@ -173,7 +173,7 @@ def handle_stake_selection(call: types.CallbackQuery):
                 "Незареєстрований користувач не може робити ставки. /start"
             )
             return
-        svc.create_bet(game_id, user.id, amount)
+        svc.create_bet(game_id, user.id, amount, chosen_value=1)
         bot.reply_to(
             call.message,
             "Ставку прийнято"
