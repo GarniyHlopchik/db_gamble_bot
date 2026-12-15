@@ -44,3 +44,44 @@ LIMIT 10;
 | ... |  |  |  |  |
 
 *(Примітка щодо оптимізації: умову `Wallet.amount > 0` краще перенести з `HAVING` у `WHERE`, оскільки `wallets.amount` не є результатом агрегації — це дозволить базі даних відфільтрувати рядки ще до етапу групування).*
+
+### Запит: Усі відкриті ігри разом із їхніми правилами
+
+Бізнес-питання:
+Які ігрові сесії зараз відкриті, які правила їх визначають і які обмеження та коефіцієнт виплати застосовуються до кожної гри?
+
+SQL-запит (еквівалент SQLAlchemy):
+
+```sql
+SELECT
+    games.id AS game_id,
+    games.created_at,
+    game_rules.id AS rules_id,
+    game_rules.name AS rules_name,
+    game_rules.description,
+    game_rules.gen_number,
+    game_rules.min_stake,
+    game_rules.max_stake,
+    game_rules.multiplier
+FROM games
+INNER JOIN game_rules ON game_rules.id = games.rules_id
+WHERE games.is_settled = FALSE
+ORDER BY games.created_at DESC, games.id DESC;
+```
+
+Пояснення:
+
+* `INNER JOIN` таблиць `games` та `game_rules` пов'язує кожну ігрову сесію з набором правил, за якими вона працює
+* Фільтрація через `WHERE games.is_settled = FALSE` залишає тільки відкриті ігри, які ще не завершені
+* Вибірка включає ідентифікатор та час створення гри, а також назву й повний набір параметрів правил
+* Сортування спочатку за часом створення від нових до старих, а потім за ідентифікатором гри забезпечує передбачуваний порядок записів
+
+Приклад виводу:
+
+| game_id | created_at | rules_id | rules_name | description | gen_number | min_stake | max_stake | multiplier |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 128 | 2026-12-15 10:50:00+02 | 2 | Coin flip | Guess the result of the d6 dice roll | 6 | 100 | 10000 | 5.50 |
+| 127 | 2026-12-15 10:35:00+02 | 1 | Classic 3 | Guess the coinflip result | 2 | 50 | 5000 | 2.00 |
+| ... |  |  |  |  |  |  |  |  |
+
+
