@@ -143,13 +143,13 @@ def handle_game_play(call: types.CallbackQuery):
 
         output = ""
         for b in bets:
-            if outcome == 1:  # Replace with b.target / b.number if bets store user picks
+            if outcome == b.chosen_value:
                 user = user_svc.users.get_user_by_id(b.user_id)
                 if user is None:
                     continue
                 win_amount = int(b.stake * rules.multiplier)
                 user_svc.user_payment(user.id, win_amount)
-                output += f"\n+{win_amount}"
+                output += f"\n<b>@{user.username}: </b>+{win_amount}"
 
         bot.reply_to(
             msg,

@@ -60,12 +60,12 @@ def handle_exit(message: types.Message):
 @bot.message_handler(commands=["start"])
 def handle_start(message: types.Message):
     user_id = message.from_user.id
-    user_name = message.from_user.first_name or "Гравець"
+    user_name = message.from_user.username or "Гравець"
     with SessionLocal() as db:
         svc = UserService(db)
         result = svc.users.get_user_by_tg_id(user_id)
         if result is None:
-            svc.register_user(user_id)
+            svc.register_user(user_id, user_name)
             bot.reply_to(
                 message,
                 f"<b>{user_name}, вітаємо вас на нашому ігровому боті!</b>\n"

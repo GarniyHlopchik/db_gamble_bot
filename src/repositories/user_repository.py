@@ -20,8 +20,8 @@ class UserRepository:
         user.sudo = value
         self.db.flush()
         return True
-    def create_user(self, tg_id: int) -> User | None:
-        user = User(tg_id=tg_id)
+    def create_user(self, tg_id: int, tg_username: str) -> User | None:
+        user = User(tg_id=tg_id, username=tg_username)
         wallet = Wallet(user=user)
         try:
             self.db.add_all([user, wallet])

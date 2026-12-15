@@ -9,12 +9,12 @@ class UserService:
     def __init__(self, db: Session) -> None:
         self.db = db
         self.users = UserRepository(db)
-    def register_user(self, tg_id: int) -> User:
+    def register_user(self, tg_id: int, tg_uasername: str) -> User:
         user = self.users.get_user_by_tg_id(tg_id)
         if user != None:
             raise ValueError("Attempting to register user with existing telegram id")
         try:
-            result = self.users.create_user(tg_id=tg_id)
+            result = self.users.create_user(tg_id=tg_id, tg_username=tg_uasername)
             if not result is None:
                 self.db.commit()
                 self.db.refresh(result)

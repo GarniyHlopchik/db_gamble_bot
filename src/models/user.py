@@ -1,4 +1,5 @@
-from sqlalchemy import BigInteger, DateTime, func, CheckConstraint
+import sqlalchemy as sa
+from sqlalchemy import BigInteger, DateTime, func, CheckConstraint, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from datetime import datetime
 
@@ -11,6 +12,7 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     tg_id: Mapped[int] = mapped_column(BigInteger, unique=True, index = True)
+    username: Mapped[str] = mapped_column(String(32), nullable=False, default="user", server_default=sa.text("migr_user"))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
